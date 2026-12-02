@@ -88,5 +88,14 @@ describe("binding-store", () => {
       expect(await hasClientBinding(kv as any, "a", "shared-id")).toBe(true);
       expect(await hasClientBinding(kv as any, "b", "shared-id")).toBe(false);
     });
+
+    it("refuses partial bindings in either direction", async () => {
+      await kv.put("at:a:client:client-123", JSON.stringify({ createdAt: Date.now() }));
+      expect(await hasClientBinding(kv, "a", "client-123")).toBe(false);
+      await kv.delete("at:a:client:client-123");
+      await kv.put("client:client-123:tenant", "a");
+      expect(await getClientTenant(kv, "client-123")).toBeNull();
+      expect(await hasClientBinding(kv, "a", "client-123")).toBe(false);
+    });
   });
 });

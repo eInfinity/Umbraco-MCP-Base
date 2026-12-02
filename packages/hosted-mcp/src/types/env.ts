@@ -6,50 +6,8 @@
  * and secrets are set via `wrangler secret put`.
  */
 
-// ============================================================================
-// OAuth Provider Types
-// ============================================================================
-
-/**
- * OAuth authorization request from an MCP client, as parsed by the
- * OAuthProvider's `parseAuthRequest()`.
- *
- * Defined here (rather than importing from `@cloudflare/workers-oauth-provider`)
- * because the provider package is a Wrangler virtual module only available
- * at wrangler build time, not at library compile time.
- */
-export interface OAuthAuthRequest {
-  responseType: string;
-  clientId: string;
-  redirectUri: string;
-  scope: string[];
-  state: string;
-  codeChallenge?: string;
-  codeChallengeMethod?: string;
-  resource?: string | string[];
-}
-
-/**
- * Subset of the OAuthProvider helper methods injected into the Worker
- * environment as `env.OAUTH_PROVIDER` by `@cloudflare/workers-oauth-provider`.
- */
-export interface OAuthProviderHelpers {
-  parseAuthRequest(request: Request): Promise<OAuthAuthRequest>;
-  completeAuthorization(options: {
-    request: OAuthAuthRequest;
-    userId: string;
-    metadata: unknown;
-    scope: string[];
-    props: unknown;
-  }): Promise<{ redirectTo: string }>;
-  lookupClient(clientId: string): Promise<unknown>;
-  /**
-   * Revokes an outer (Worker-issued) grant and every token minted from it.
-   * Used to send a client back through sign-in once its inner Umbraco token
-   * entry is gone (see `createSiteRoutingApiHandler`).
-   */
-  revokeGrant(grantId: string, userId: string): Promise<void>;
-}
+import type { OAuthProviderHelpers } from "@umbraco-cms/mcp-hosted-core";
+export type { OAuthAuthRequest, OAuthProviderHelpers } from "@umbraco-cms/mcp-hosted-core";
 
 // ============================================================================
 // Worker Environment

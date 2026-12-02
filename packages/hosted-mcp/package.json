@@ -40,6 +40,7 @@
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",
     "@modelcontextprotocol/sdk": "^1.32.0",
+    "@umbraco-cms/mcp-hosted-core": "file:../hosted-mcp-core",
     "@umbraco-cms/mcp-server-sdk": "file:../mcp-server-sdk",
     "zod": "^4.4.3"
   },

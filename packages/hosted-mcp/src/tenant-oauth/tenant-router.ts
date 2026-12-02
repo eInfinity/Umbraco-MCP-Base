@@ -21,6 +21,16 @@ import {
 import { putClientBinding, hasClientBinding } from "./binding-store.js";
 import { validateResourceMatch } from "./resource-match.js";
 import { guardRegistration } from "./registration-guard.js";
+import {
+  tenantAuthorizationServerMetadata,
+  type DcrCapability,
+} from "@umbraco-cms/mcp-hosted-core";
+
+/** Cloudflare OAuthProvider supplies DCR and persists client registrations. */
+const CLOUDFLARE_DCR: DcrCapability = {
+  enabled: true,
+  tokenEndpointAuthMethods: ["none", "client_secret_basic", "client_secret_post"],
+};
 
 export type TenantOAuthKind =
   | "authorize"
@@ -83,32 +93,13 @@ export function matchTenantOAuthPath(pathname: string): TenantOAuthMatch | null 
 export function renderTenantAuthorizationServerMetadata(
   origin: string,
   alias: string,
-  request: Request
+  request: Request,
+  dcr: DcrCapability = CLOUDFLARE_DCR
 ): Response {
   if (request.method === "OPTIONS") {
     return corsPreflight();
   }
-  const tenantBase = `${origin}/at/${alias}`;
-  const body = {
-    issuer: tenantBase,
-    authorization_endpoint: `${tenantBase}/authorize`,
-    token_endpoint: `${tenantBase}/token`,
-    registration_endpoint: `${tenantBase}/register`,
-    response_types_supported: ["code"],
-    grant_types_supported: ["authorization_code", "refresh_token"],
-    code_challenge_methods_supported: ["S256"],
-    // OAuthProvider registers DCR clients as `client_secret_basic` by default
-    // (and issues a secret) unless the client asks for `none`; it enforces
-    // whichever method the client registered with. Advertise the full set so
-    // confidential-only clients (Microsoft requires DCR to issue a secret)
-    // don't conclude the server is public-client-only. Issue #308.
-    token_endpoint_auth_methods_supported: [
-      "none",
-      "client_secret_basic",
-      "client_secret_post",
-    ],
-    scopes_supported: ["openid", "offline_access"],
-  };
+  const body = tenantAuthorizationServerMetadata(origin, alias, dcr);
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: {
@@ -140,7 +131,8 @@ export async function dispatchTenantOAuth(
   env: HostedMcpEnv,
   ctx: ExecutionContext,
   siteRouting: SiteRoutingConfig,
-  oauthProvider: OAuthProviderLike
+  oauthProvider: OAuthProviderLike,
+  dcr: DcrCapability = CLOUDFLARE_DCR
 ): Promise<Response> {
   const url = new URL(request.url);
 
@@ -154,7 +146,7 @@ export async function dispatchTenantOAuth(
     );
     if ("rejected" in resolution) return resolution.rejected;
     if (match.kind === "as-metadata") {
-      return renderTenantAuthorizationServerMetadata(url.origin, match.alias, request);
+      return renderTenantAuthorizationServerMetadata(url.origin, match.alias, request, dcr);
     }
     return renderProtectedResourceMetadataForTenant(
       url.origin,
@@ -173,6 +165,9 @@ export async function dispatchTenantOAuth(
   if ("rejected" in resolution) return resolution.rejected;
 
   if (match.kind === "register") {
+    if (!dcr.enabled) {
+      return new Response(null, { status: 404 });
+    }
     return dispatchRegister(match.alias, request, env, ctx, oauthProvider);
   }
 

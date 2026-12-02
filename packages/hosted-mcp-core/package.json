@@ -1,0 +1,29 @@
+{
+  "name": "@umbraco-cms/mcp-hosted-core",
+  "version": "1.1.2",
+  "private": true,
+  "description": "Hosting-neutral consent, OAuth boundary and site routing policy for hosted Umbraco MCP",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "compile": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": ["dist"],
+  "license": "MIT"
+}

@@ -1670,9 +1670,11 @@ describe("Authorize Handler — siteRouting (URL-based)", () => {
   // generates clientId="mcp-client-1" by default.
   function bindClientToSite(env: HostedMcpEnv, clientId: string, alias: string) {
     (env.OAUTH_KV as unknown as { get: jest.Mock<(...a: unknown[]) => Promise<unknown>> }).get
-      .mockImplementation((async (key: string) =>
-        key === `client:${clientId}:tenant` ? alias : null) as never
-      );
+      .mockImplementation((async (key: string) => {
+        if (key === `client:${clientId}:tenant`) return alias;
+        if (key === `at:${alias}:client:${clientId}`) return '{"createdAt":1}';
+        return null;
+      }) as never);
   }
 
   describe("GET — consent screen", () => {
