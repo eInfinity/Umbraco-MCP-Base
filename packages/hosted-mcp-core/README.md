@@ -14,8 +14,8 @@ by Cloudflare authorization handlers. The OAuth engine must enforce PKCE,
 registered redirects, scopes, grant expiry, resource/audience validation and
 revocation of every token derived from a grant. Its persistence is **separate**
 from the CMS credential store. `ClientBindingStorage` describes the tenant DCR
-binding indexes used by the shared routing policy; readers must fail closed
-on missing bindings. The in-memory adapter under `test/` is process-local
+binding indexes used by the shared routing policy; readers check both indexes
+and fail closed on partial writes. The in-memory adapter under `test/` is process-local
 test infrastructure, **not** a durable or secure production backend.
 
 ## Remaining boundaries for Node/Azure
@@ -41,8 +41,10 @@ Do not share state, token, or session keys between sites or logins.
 Cloudflare's OAuthProvider currently owns dynamic client registration and its
 grant persistence. The Worker advertises `/register` for single-site mode and
 tenant-prefixed `/at/<alias>/register` in URL-routed mode; the latter records
-tenant bindings through this core. No DCR implementation is supplied by the
-test adapter. Future adapters must enable DCR explicitly only when registration
-routing and discovery agree, and must design durable client persistence,
+tenant bindings through this core. `DcrCapability` is explicitly enabled by
+the Cloudflare tenant adapter and controls both tenant discovery metadata and
+the registration route; no DCR implementation is supplied by the test adapter.
+Future adapters must enable DCR explicitly only when registration routing and
+discovery agree, and must design durable client persistence,
 redirect/client metadata validation, lifecycle/revocation, abuse controls and
 registration tests before advertising an endpoint.

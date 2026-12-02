@@ -93,12 +93,13 @@ export function matchTenantOAuthPath(pathname: string): TenantOAuthMatch | null 
 export function renderTenantAuthorizationServerMetadata(
   origin: string,
   alias: string,
-  request: Request
+  request: Request,
+  dcr: DcrCapability = CLOUDFLARE_DCR
 ): Response {
   if (request.method === "OPTIONS") {
     return corsPreflight();
   }
-  const body = tenantAuthorizationServerMetadata(origin, alias, CLOUDFLARE_DCR);
+  const body = tenantAuthorizationServerMetadata(origin, alias, dcr);
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: {
@@ -130,7 +131,8 @@ export async function dispatchTenantOAuth(
   env: HostedMcpEnv,
   ctx: ExecutionContext,
   siteRouting: SiteRoutingConfig,
-  oauthProvider: OAuthProviderLike
+  oauthProvider: OAuthProviderLike,
+  dcr: DcrCapability = CLOUDFLARE_DCR
 ): Promise<Response> {
   const url = new URL(request.url);
 
@@ -144,7 +146,7 @@ export async function dispatchTenantOAuth(
     );
     if ("rejected" in resolution) return resolution.rejected;
     if (match.kind === "as-metadata") {
-      return renderTenantAuthorizationServerMetadata(url.origin, match.alias, request);
+      return renderTenantAuthorizationServerMetadata(url.origin, match.alias, request, dcr);
     }
     return renderProtectedResourceMetadataForTenant(
       url.origin,
@@ -163,6 +165,9 @@ export async function dispatchTenantOAuth(
   if ("rejected" in resolution) return resolution.rejected;
 
   if (match.kind === "register") {
+    if (!dcr.enabled) {
+      return new Response(null, { status: 404 });
+    }
     return dispatchRegister(match.alias, request, env, ctx, oauthProvider);
   }
 

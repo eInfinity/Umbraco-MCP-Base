@@ -6,8 +6,8 @@
  *   at:<alias>:client:<client_id>   forward index — "is this client allowed at this tenant?"
  *   client:<client_id>:tenant       reverse index — "which tenant is this client registered for?"
  *
- * Forward feeds /at/<alias>/authorize and /at/<alias>/token.
- * Reverse feeds root /authorize confused-deputy defence under siteRouting.
+ * Both indexes are checked at /at/<alias>/authorize, /at/<alias>/token,
+ * and root /authorize, so a partially written binding fails closed.
  *
  * Both are load-bearing for security — without the reverse index, an attacker
  * who registered a client_id at /at/A/register could authorise for tenant B
@@ -41,8 +41,7 @@ interface ForwardRecord {
 /**
  * Write the binding pair. KV doesn't expose multi-key transactions — we write
  * forward then reverse. If the second write fails, the forward record is
- * orphaned but harmless (extra row, no security impact — the reverse-index
- * check at root authorize will return null, which fails the binding check).
+ * orphaned but unusable until both indexes become visible.
  */
 export async function putClientBinding(
   kv: ClientBindingStorage,
@@ -55,15 +54,18 @@ export async function putClientBinding(
 }
 
 /**
- * Forward lookup — does this client have a binding for this specific tenant?
+ * Does this client have a complete binding for this specific tenant?
  */
 export async function hasClientBinding(
   kv: ClientBindingStorage,
   alias: string,
   clientId: string
 ): Promise<boolean> {
-  const value = await kv.get(forwardKey(alias, clientId));
-  return value !== null;
+  const [forward, reverse] = await Promise.all([
+    kv.get(forwardKey(alias, clientId)),
+    kv.get(reverseKey(clientId)),
+  ]);
+  return forward !== null && reverse === alias;
 }
 
 /**
@@ -75,7 +77,8 @@ export async function getClientTenant(
   kv: ClientBindingStorage,
   clientId: string
 ): Promise<string | null> {
-  return kv.get(reverseKey(clientId));
+  const alias = await kv.get(reverseKey(clientId));
+  return alias && await kv.get(forwardKey(alias, clientId)) !== null ? alias : null;
 }
 
 /**

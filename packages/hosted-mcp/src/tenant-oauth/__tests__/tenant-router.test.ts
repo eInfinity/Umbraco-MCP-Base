@@ -173,6 +173,32 @@ function makeEnv(kv: ReturnType<typeof createMockKV>): HostedMcpEnv {
 const ctx = {} as ExecutionContext;
 
 describe("dispatchTenantOAuth — register", () => {
+  it("does not advertise or route registration when DCR is disabled", async () => {
+    const request = new Request("https://worker.example.com/at/demo/register", {
+      method: "POST",
+    });
+    const dcr = { enabled: false } as const;
+    const metadata = renderTenantAuthorizationServerMetadata(
+      "https://worker.example.com",
+      "demo",
+      new Request("https://worker.example.com/.well-known/oauth-authorization-server/at/demo"),
+      dcr
+    );
+    expect(await metadata.json()).not.toHaveProperty("registration_endpoint");
+    const oauthFetch = jest.fn();
+    const response = await dispatchTenantOAuth(
+      { kind: "register", alias: "demo" },
+      request,
+      makeEnv(createMockKV()),
+      ctx,
+      makeRouting(),
+      { fetch: oauthFetch as never },
+      dcr
+    );
+    expect(response.status).toBe(404);
+    expect(oauthFetch).not.toHaveBeenCalled();
+  });
+
   it("forwards to /register and writes bindings on success", async () => {
     const kv = createMockKV();
     const oauthFetch = jest.fn(async (req: Request) => {
